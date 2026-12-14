@@ -1,0 +1,216 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "name": "Calibration Due Alert System",
+    "department": "Calibration & Metrology",
+    "schedule": "Weekly on Monday at 06:00 AM IST (00:30 UTC)",
+    "lookaheadDays": 30,
+    "excelTable": "Table1",
+    "requiredColumns": [
+      "Equipment .No",
+      "Description",
+      "Model.No",
+      "Make",
+      "Calibration Due",
+      "Location",
+      "Alert"
+    ]
+  },
+  "parameters": {
+    "$connections": {
+      "defaultValue": {},
+      "type": "Object"
+    },
+    "workbookFileId": {
+      "defaultValue": "YOUR_ONEDRIVE_CALIBRATION_WORKBOOK_FILE_ID",
+      "type": "String"
+    },
+    "excelTableName": {
+      "defaultValue": "Table1",
+      "type": "String"
+    },
+    "lookaheadDays": {
+      "defaultValue": 30,
+      "type": "Int"
+    }
+  },
+  "triggers": {
+    "Recurrence": {
+      "type": "Recurrence",
+      "recurrence": {
+        "frequency": "Week",
+        "interval": 1,
+        "timeZone": "India Standard Time",
+        "startTime": "2026-01-01T00:30:00Z",
+        "schedule": {
+          "weekDays": ["Monday"],
+          "hours": ["6"],
+          "minutes": [0]
+        }
+      }
+    }
+  },
+  "actions": {
+    "List_rows_present_in_a_table": {
+      "type": "OpenApiConnection",
+      "runAfter": {},
+      "inputs": {
+        "host": {
+          "connectionName": "shared_excelonlinebusiness",
+          "operationId": "GetItems",
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_excelonlinebusiness"
+        },
+        "parameters": {
+          "source": "me",
+          "drive": "OneDrive",
+          "file": "@parameters('workbookFileId')",
+          "table": "@parameters('excelTableName')"
+        }
+      }
+    },
+    "Initialize_variable": {
+      "type": "InitializeVariable",
+      "runAfter": {
+        "List_rows_present_in_a_table": ["Succeeded"]
+      },
+      "inputs": {
+        "variables": [
+          {
+            "name": "varTodayIST",
+            "type": "string",
+            "value": "@convertTimeZone(utcNow(), 'UTC', 'India Standard Time', 'yyyy-MM-dd')"
+          }
+        ]
+      }
+    },
+    "Initialize_variable_1": {
+      "type": "InitializeVariable",
+      "runAfter": {
+        "Initialize_variable": ["Succeeded"]
+      },
+      "inputs": {
+        "variables": [
+          {
+            "name": "varThreshold",
+            "type": "string",
+            "value": "@convertTimeZone(addDays(utcNow(), parameters('lookaheadDays')), 'UTC', 'India Standard Time', 'yyyy-MM-dd')"
+          }
+        ]
+      }
+    },
+    "Filter_array": {
+      "type": "Query",
+      "runAfter": {
+        "Initialize_variable_1": ["Succeeded"]
+      },
+      "inputs": {
+        "from": "@outputs('List_rows_present_in_a_table')?['body/value']",
+        "where": "@and(and(not(empty(item()?['Alert'])), not(empty(item()?['Calibration Due']))), lessOrEquals(formatDateTime(if(contains(string(item()?['Calibration Due']), 'T'), item()?['Calibration Due'], addDays('1899-12-30', int(string(item()?['Calibration Due'])))), 'yyyy-MM-dd'), variables('varThreshold')))"
+      }
+    },
+    "Condition": {
+      "type": "If",
+      "runAfter": {
+        "Filter_array": ["Succeeded"]
+      },
+      "expression": {
+        "equals": [
+          "@empty(body('Filter_array'))",
+          true
+        ]
+      },
+      "actions": {
+        "Terminate": {
+          "type": "Terminate",
+          "runAfter": {},
+          "inputs": {
+            "runStatus": "Succeeded"
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "Select": {
+            "type": "Select",
+            "runAfter": {},
+            "inputs": {
+              "from": "@body('Filter_array')",
+              "select": "@item()?['Alert']"
+            }
+          },
+          "Compose": {
+            "type": "Compose",
+            "runAfter": {
+              "Select": ["Succeeded"]
+            },
+            "inputs": "@union(body('Select'), body('Select'))"
+          },
+          "Apply_to_each": {
+            "type": "Foreach",
+            "runAfter": {
+              "Compose": ["Succeeded"]
+            },
+            "foreach": "@outputs('Compose')",
+            "actions": {
+              "Filter_array_1": {
+                "type": "Query",
+                "runAfter": {},
+                "inputs": {
+                  "from": "@body('Filter_array')",
+                  "where": "@equals(item()?['Alert'], items('Apply_to_each'))"
+                }
+              },
+              "Select_1": {
+                "type": "Select",
+                "runAfter": {
+                  "Filter_array_1": ["Succeeded"]
+                },
+                "inputs": {
+                  "from": "@body('Filter_array_1')",
+                  "select": {
+                    "Equipment .No": "@item()?['Equipment .No']",
+                    "Description": "@item()?['Description']",
+                    "Calibration Due": "@formatDateTime(if(contains(string(item()?['Calibration Due']), 'T'), item()?['Calibration Due'], addDays('1899-12-30', int(string(item()?['Calibration Due'])))), 'dd-MMM-yy')",
+                    "Model.No": "@item()?['Model.No']",
+                    "Make": "@item()?['Make']",
+                    "Location": "@item()?['Location']"
+                  }
+                }
+              },
+              "Create_HTML_table": {
+                "type": "Table",
+                "runAfter": {
+                  "Select_1": ["Succeeded"]
+                },
+                "inputs": {
+                  "from": "@body('Select_1')",
+                  "format": "HTML"
+                }
+              },
+              "Send_an_email_V2": {
+                "type": "OpenApiConnection",
+                "runAfter": {
+                  "Create_HTML_table": ["Succeeded"]
+                },
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_office365",
+                    "operationId": "SendEmailV2",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                  },
+                  "parameters": {
+                    "emailMessage/To": "@items('Apply_to_each')",
+                    "emailMessage/Subject": "Calibration Due Alert",
+                    "emailMessage/Body": "<p>Dear Team,</p><p>Calibration due for the below instrument(s) expires shortly. Please initiate the calibration process on or before the next calibration due.</p><br><style>table{border-collapse:collapse;width:100%;font-family:Arial,sans-serif;}th{background-color:#1F4E79;color:#ffffff;padding:10px 14px;text-align:left;font-size:13px;}td{padding:9px 14px;border:1px solid #cccccc;font-size:13px;color:#1a1a2e;}tr:nth-child(even) td{background-color:#f2f8ff;}tr:nth-child(odd) td{background-color:#ffffff;}</style>@{body('Create_HTML_table')}<br><p>Thanks &amp; Regards,<br><strong>CALIBRATION TEAM</strong></p>",
+                    "emailMessage/Importance": "High"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

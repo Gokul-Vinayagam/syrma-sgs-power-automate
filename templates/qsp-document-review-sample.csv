@@ -1,0 +1,7 @@
+DOCUMENT NUMBER,DESCRIPTION,NEXT REVIEW DATE,Email Alert
+QSP-QA-001,Document Control & Record Retention SOP,2026-06-11T00:00:00Z,qa.lead@example.com
+QSP-PRD-004,SMT Reflow Solder Profile Standard,46195,qa.lead@example.com
+QSP-CAL-007,Measuring Instrument Calibration Procedure,2026-05-27T00:00:00Z,metrology.lead@example.com
+QSP-ESD-012,ESD Workstation Audit Checklist,2026-08-15T00:00:00Z,esd.owner@example.com
+QSP-PKG-019,Finished Goods Packaging Specification,46179,
+QSP-IQC-023,Incoming Material Inspection Guideline,46177,metrology.lead@example.com

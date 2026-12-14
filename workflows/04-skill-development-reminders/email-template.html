@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Training & Certification Reminder</title>
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 14px;
+      color: #1a1a2e;
+      margin: 0;
+      padding: 24px;
+      background-color: #ffffff;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-family: Arial, Helvetica, sans-serif;
+      margin: 12px 0;
+    }
+    th {
+      background-color: #1F4E79;
+      color: #ffffff;
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 13px;
+      border: 1px solid #1F4E79;
+    }
+    td {
+      padding: 9px 14px;
+      border: 1px solid #cccccc;
+      font-size: 13px;
+      color: #1a1a2e;
+    }
+    tr:nth-child(even) td {
+      background-color: #f2f8ff;
+    }
+    tr:nth-child(odd) td {
+      background-color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <p>Dear Coordinator,</p>
+  <p>The following training modules, certifications, and skill assessments are due within 30 days or overdue. Please coordinate completion on schedule.</p>
+  <br />
+  <!-- Dynamic Content placeholder in Power Automate: @{body('Build_Training_Table')} -->
+  <table>
+    <thead>
+      <tr>
+        <th>Employee ID</th>
+        <th>Trainee Role</th>
+        <th>Module Name</th>
+        <th>Assessment Type</th>
+        <th>Due Date</th>
+        <th>Completion Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>EMP-1001</td>
+        <td>SMT Line Operator</td>
+        <td>IPC-A-610 Visual Inspection</td>
+        <td>Annual Recertification</td>
+        <td>25-Jun-2026</td>
+        <td>Pending</td>
+      </tr>
+    </tbody>
+  </table>
+  <br />
+  <p>
+    Thanks &amp; Regards,<br />
+    <strong>Skill Development Centre</strong>
+  </p>
+</body>
+</html>

@@ -1,0 +1,7 @@
+Equipment .No,Description,Model.No,Make,Calibration Due,Location,Alert
+CAL-MTR-101,Digital Multimeter,FLUKE-87V,Fluke,46186,Metrology Lab A,calibration.owner@example.com
+CAL-OSC-104,Mixed Domain Oscilloscope,MDO3024,Tektronix,2026-06-26T00:00:00Z,SMT Line 2,calibration.owner@example.com
+,,,,,,
+CAL-TRQ-208,Digital Torque Screwdriver,DTD-400,Tohnichi,46172,Final Assembly Bay,assembly.eng@example.com
+CAL-THM-311,Environmental Thermal Chamber,SH-642,Espec,46264,Reliability Lab,reliability.lead@example.com
+CAL-VER-402,Digital Vernier Caliper,CD-6-ASX,Mitutoyo,46182,Incoming QC,

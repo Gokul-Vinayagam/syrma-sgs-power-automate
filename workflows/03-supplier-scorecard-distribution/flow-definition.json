@@ -1,0 +1,198 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "name": "Supplier Scorecard Distribution",
+    "department": "Supplier Quality",
+    "schedule": "Monthly on the 8th at 06:00 AM IST (00:30 UTC)",
+    "excelTable": "Table1",
+    "requiredColumns": [
+      "Supplier ID",
+      "Supplier Name",
+      "Category",
+      "Quality Score",
+      "Delivery Score",
+      "Overall Rating",
+      "Review Month",
+      "Recipient Email"
+    ]
+  },
+  "parameters": {
+    "$connections": {
+      "defaultValue": {},
+      "type": "Object"
+    },
+    "workbookFileId": {
+      "defaultValue": "YOUR_ONEDRIVE_SCORECARD_WORKBOOK_FILE_ID",
+      "type": "String"
+    },
+    "excelTableName": {
+      "defaultValue": "Table1",
+      "type": "String"
+    }
+  },
+  "triggers": {
+    "Recurrence": {
+      "type": "Recurrence",
+      "recurrence": {
+        "frequency": "Month",
+        "interval": 1,
+        "timeZone": "India Standard Time",
+        "startTime": "2026-01-08T00:30:00Z",
+        "schedule": {
+          "monthDays": [8],
+          "hours": ["6"],
+          "minutes": [0]
+        }
+      }
+    }
+  },
+  "actions": {
+    "List_Scorecard_Rows": {
+      "type": "OpenApiConnection",
+      "runAfter": {},
+      "inputs": {
+        "host": {
+          "connectionName": "shared_excelonlinebusiness",
+          "operationId": "GetItems",
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_excelonlinebusiness"
+        },
+        "parameters": {
+          "source": "me",
+          "drive": "OneDrive",
+          "file": "@parameters('workbookFileId')",
+          "table": "@parameters('excelTableName')"
+        }
+      }
+    },
+    "Init_CurrentMonth": {
+      "type": "InitializeVariable",
+      "runAfter": {
+        "List_Scorecard_Rows": ["Succeeded"]
+      },
+      "inputs": {
+        "variables": [
+          {
+            "name": "varCurrentMonth",
+            "type": "string",
+            "value": "@convertTimeZone(utcNow(), 'UTC', 'India Standard Time', 'MMM-yyyy')"
+          }
+        ]
+      }
+    },
+    "Filter_Active_Scorecards": {
+      "type": "Query",
+      "runAfter": {
+        "Init_CurrentMonth": ["Succeeded"]
+      },
+      "inputs": {
+        "from": "@outputs('List_Scorecard_Rows')?['body/value']",
+        "where": "@and(not(empty(item()?['Recipient Email'])), not(empty(item()?['Supplier ID'])))"
+      }
+    },
+    "Check_Empty_Scorecards": {
+      "type": "If",
+      "runAfter": {
+        "Filter_Active_Scorecards": ["Succeeded"]
+      },
+      "expression": {
+        "equals": [
+          "@empty(body('Filter_Active_Scorecards'))",
+          true
+        ]
+      },
+      "actions": {
+        "Terminate_Empty": {
+          "type": "Terminate",
+          "runAfter": {},
+          "inputs": {
+            "runStatus": "Succeeded"
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "Select_Recipient_Emails": {
+            "type": "Select",
+            "runAfter": {},
+            "inputs": {
+              "from": "@body('Filter_Active_Scorecards')",
+              "select": "@item()?['Recipient Email']"
+            }
+          },
+          "Compose_Unique_Recipients": {
+            "type": "Compose",
+            "runAfter": {
+              "Select_Recipient_Emails": ["Succeeded"]
+            },
+            "inputs": "@union(body('Select_Recipient_Emails'), body('Select_Recipient_Emails'))"
+          },
+          "Loop_Per_Recipient": {
+            "type": "Foreach",
+            "runAfter": {
+              "Compose_Unique_Recipients": ["Succeeded"]
+            },
+            "foreach": "@outputs('Compose_Unique_Recipients')",
+            "actions": {
+              "Filter_Scorecards_For_Recipient": {
+                "type": "Query",
+                "runAfter": {},
+                "inputs": {
+                  "from": "@body('Filter_Active_Scorecards')",
+                  "where": "@equals(item()?['Recipient Email'], items('Loop_Per_Recipient'))"
+                }
+              },
+              "Format_Scorecard_Rows": {
+                "type": "Select",
+                "runAfter": {
+                  "Filter_Scorecards_For_Recipient": ["Succeeded"]
+                },
+                "inputs": {
+                  "from": "@body('Filter_Scorecards_For_Recipient')",
+                  "select": {
+                    "Supplier ID": "@item()?['Supplier ID']",
+                    "Supplier Name": "@item()?['Supplier Name']",
+                    "Category": "@item()?['Category']",
+                    "Quality Score": "@item()?['Quality Score']",
+                    "Delivery Score": "@item()?['Delivery Score']",
+                    "Overall Rating": "@item()?['Overall Rating']",
+                    "Review Month": "@item()?['Review Month']"
+                  }
+                }
+              },
+              "Build_Scorecard_Table": {
+                "type": "Table",
+                "runAfter": {
+                  "Format_Scorecard_Rows": ["Succeeded"]
+                },
+                "inputs": {
+                  "from": "@body('Format_Scorecard_Rows')",
+                  "format": "HTML"
+                }
+              },
+              "Send_Scorecard_Digest": {
+                "type": "OpenApiConnection",
+                "runAfter": {
+                  "Build_Scorecard_Table": ["Succeeded"]
+                },
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_office365",
+                    "operationId": "SendEmailV2",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                  },
+                  "parameters": {
+                    "emailMessage/To": "@items('Loop_Per_Recipient')",
+                    "emailMessage/Subject": "@concat('Monthly Supplier Scorecard Summary - ', variables('varCurrentMonth'))",
+                    "emailMessage/Body": "<p>Dear Team,</p><p>Please find the monthly supplier quality and delivery scorecard summary below for your review and follow-up on any open corrective actions.</p><br><style>table{border-collapse:collapse;width:100%;font-family:Arial,sans-serif;}th{background-color:#1F4E79;color:#ffffff;padding:10px 14px;text-align:left;font-size:13px;}td{padding:9px 14px;border:1px solid #cccccc;font-size:13px;color:#1a1a2e;}tr:nth-child(even) td{background-color:#f2f8ff;}tr:nth-child(odd) td{background-color:#ffffff;}</style>@{body('Build_Scorecard_Table')}<br><p>Thanks &amp; Regards,<br><strong>Supplier Quality Team</strong></p>",
+                    "emailMessage/Importance": "Normal"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

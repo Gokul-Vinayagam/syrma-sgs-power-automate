@@ -1,0 +1,5 @@
+Supplier ID,Supplier Name,Category,Quality Score,Delivery Score,Overall Rating,Review Month,Recipient Email
+SUP-101,Apex Precision Components,Mechanical Assemblies,96,94,Preferred,Jun-2026,procurement.lead@example.com
+SUP-104,Nova Circuit Materials,PCBs & Laminates,91,88,Approved,Jun-2026,procurement.lead@example.com
+SUP-112,Vertex Packaging Systems,ESD Packaging,78,82,Needs Review,Jun-2026,supplier.quality@example.com
+SUP-119,Kestrel Passive Tech,Passive Components,94,96,Preferred,Jun-2026,

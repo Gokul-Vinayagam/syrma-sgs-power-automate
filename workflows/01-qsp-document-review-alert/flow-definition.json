@@ -1,0 +1,210 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "name": "QSP Daily Review Alert System",
+    "department": "Document Control",
+    "schedule": "Daily at 06:00 AM IST (00:30 UTC)",
+    "lookaheadDays": 30,
+    "excelTable": "Table1",
+    "requiredColumns": [
+      "DOCUMENT NUMBER",
+      "DESCRIPTION",
+      "NEXT REVIEW DATE",
+      "Email Alert"
+    ]
+  },
+  "parameters": {
+    "$connections": {
+      "defaultValue": {},
+      "type": "Object"
+    },
+    "workbookFileId": {
+      "defaultValue": "YOUR_ONEDRIVE_QSP_WORKBOOK_FILE_ID",
+      "type": "String"
+    },
+    "excelTableName": {
+      "defaultValue": "Table1",
+      "type": "String"
+    },
+    "lookaheadDays": {
+      "defaultValue": 30,
+      "type": "Int"
+    }
+  },
+  "triggers": {
+    "Recurrence": {
+      "type": "Recurrence",
+      "recurrence": {
+        "frequency": "Day",
+        "interval": 1,
+        "timeZone": "India Standard Time",
+        "startTime": "2026-01-01T00:30:00Z",
+        "schedule": {
+          "hours": ["6"],
+          "minutes": [0]
+        }
+      }
+    }
+  },
+  "actions": {
+    "List_Rows": {
+      "type": "OpenApiConnection",
+      "runAfter": {},
+      "inputs": {
+        "host": {
+          "connectionName": "shared_excelonlinebusiness",
+          "operationId": "GetItems",
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_excelonlinebusiness"
+        },
+        "parameters": {
+          "source": "me",
+          "drive": "OneDrive",
+          "file": "@parameters('workbookFileId')",
+          "table": "@parameters('excelTableName')"
+        }
+      }
+    },
+    "Init_TodayIST": {
+      "type": "InitializeVariable",
+      "runAfter": {
+        "List_Rows": ["Succeeded"]
+      },
+      "inputs": {
+        "variables": [
+          {
+            "name": "varTodayIST",
+            "type": "string",
+            "value": "@convertTimeZone(utcNow(), 'UTC', 'India Standard Time', 'yyyy-MM-dd')"
+          }
+        ]
+      }
+    },
+    "Init_Threshold": {
+      "type": "InitializeVariable",
+      "runAfter": {
+        "Init_TodayIST": ["Succeeded"]
+      },
+      "inputs": {
+        "variables": [
+          {
+            "name": "varThreshold",
+            "type": "string",
+            "value": "@convertTimeZone(addDays(utcNow(), parameters('lookaheadDays')), 'UTC', 'India Standard Time', 'yyyy-MM-dd')"
+          }
+        ]
+      }
+    },
+    "Filter_Matching_Docs": {
+      "type": "Query",
+      "runAfter": {
+        "Init_Threshold": ["Succeeded"]
+      },
+      "inputs": {
+        "from": "@outputs('List_Rows')?['body/value']",
+        "where": "@and(and(not(empty(item()?['Email Alert'])), not(empty(item()?['NEXT REVIEW DATE']))), lessOrEquals(formatDateTime(if(contains(string(item()?['NEXT REVIEW DATE']), 'T'), item()?['NEXT REVIEW DATE'], addDays('1899-12-30', int(string(item()?['NEXT REVIEW DATE'])))), 'yyyy-MM-dd'), variables('varThreshold')))"
+      }
+    },
+    "Is_Empty_Check": {
+      "type": "If",
+      "runAfter": {
+        "Filter_Matching_Docs": ["Succeeded"]
+      },
+      "expression": {
+        "equals": [
+          "@empty(body('Filter_Matching_Docs'))",
+          true
+        ]
+      },
+      "actions": {
+        "Terminate_No_Alerts": {
+          "type": "Terminate",
+          "runAfter": {},
+          "inputs": {
+            "runStatus": "Succeeded"
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "Get_Email_List": {
+            "type": "Select",
+            "runAfter": {},
+            "inputs": {
+              "from": "@body('Filter_Matching_Docs')",
+              "select": "@item()?['Email Alert']"
+            }
+          },
+          "Unique_Emails": {
+            "type": "Compose",
+            "runAfter": {
+              "Get_Email_List": ["Succeeded"]
+            },
+            "inputs": "@union(body('Get_Email_List'), body('Get_Email_List'))"
+          },
+          "Loop_Per_Email": {
+            "type": "Foreach",
+            "runAfter": {
+              "Unique_Emails": ["Succeeded"]
+            },
+            "foreach": "@outputs('Unique_Emails')",
+            "actions": {
+              "Filter_Docs_For_Email": {
+                "type": "Query",
+                "runAfter": {},
+                "inputs": {
+                  "from": "@body('Filter_Matching_Docs')",
+                  "where": "@equals(item()?['Email Alert'], items('Loop_Per_Email'))"
+                }
+              },
+              "Format_Table_Rows": {
+                "type": "Select",
+                "runAfter": {
+                  "Filter_Docs_For_Email": ["Succeeded"]
+                },
+                "inputs": {
+                  "from": "@body('Filter_Docs_For_Email')",
+                  "select": {
+                    "Document Number": "@item()?['DOCUMENT NUMBER']",
+                    "Description": "@item()?['DESCRIPTION']",
+                    "Expires On": "@formatDateTime(if(contains(string(item()?['NEXT REVIEW DATE']), 'T'), item()?['NEXT REVIEW DATE'], addDays('1899-12-30', int(string(item()?['NEXT REVIEW DATE'])))), 'dd-MMM-yyyy')",
+                    "Status": "@if(less(formatDateTime(if(contains(string(item()?['NEXT REVIEW DATE']), 'T'), item()?['NEXT REVIEW DATE'], addDays('1899-12-30', int(string(item()?['NEXT REVIEW DATE'])))), 'yyyy-MM-dd'), variables('varTodayIST')), 'Overdue', 'Due Within 30 Days')"
+                  }
+                }
+              },
+              "Build_Email_Table": {
+                "type": "Table",
+                "runAfter": {
+                  "Format_Table_Rows": ["Succeeded"]
+                },
+                "inputs": {
+                  "from": "@body('Format_Table_Rows')",
+                  "format": "HTML"
+                }
+              },
+              "Send_Review_Alert": {
+                "type": "OpenApiConnection",
+                "runAfter": {
+                  "Build_Email_Table": ["Succeeded"]
+                },
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_office365",
+                    "operationId": "SendEmailV2",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                  },
+                  "parameters": {
+                    "emailMessage/To": "@items('Loop_Per_Email')",
+                    "emailMessage/Subject": "Document Next Review Alert Mail",
+                    "emailMessage/Body": "<p>Dear Team,</p><p>Please review and initiate the below Document(s) on or before the next review date.</p><br><style>table{border-collapse:collapse;width:100%;font-family:Arial,sans-serif;}th{background-color:#1F4E79;color:#ffffff;padding:10px 14px;text-align:left;font-size:13px;}td{padding:9px 14px;border:1px solid #cccccc;font-size:13px;color:#1a1a2e;}tr:nth-child(even) td{background-color:#f2f8ff;}tr:nth-child(odd) td{background-color:#ffffff;}</style>@{body('Build_Email_Table')}<br><p>Thanks &amp; Regards,<br><strong>Document Control</strong></p>",
+                    "emailMessage/Importance": "High"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

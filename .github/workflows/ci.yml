@@ -1,0 +1,20 @@
+name: Validate Workflows & Templates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run workflow unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Run local workflow simulator
+        run: python scripts/simulate_flows.py --date 2026-06-01

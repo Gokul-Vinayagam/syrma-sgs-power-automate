@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Document Next Review Alert Mail</title>
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 14px;
+      color: #1a1a2e;
+      margin: 0;
+      padding: 24px;
+      background-color: #ffffff;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-family: Arial, Helvetica, sans-serif;
+      margin: 12px 0;
+    }
+    th {
+      background-color: #1F4E79;
+      color: #ffffff;
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 13px;
+      border: 1px solid #1F4E79;
+    }
+    td {
+      padding: 9px 14px;
+      border: 1px solid #cccccc;
+      font-size: 13px;
+      color: #1a1a2e;
+    }
+    tr:nth-child(even) td {
+      background-color: #f2f8ff;
+    }
+    tr:nth-child(odd) td {
+      background-color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <p>Dear Team,</p>
+  <p>Please review and initiate the below Document(s) on or before the next review date.</p>
+  <br />
+  <!-- Dynamic Content placeholder in Power Automate: @{body('Build_Email_Table')} -->
+  <table>
+    <thead>
+      <tr>
+        <th>Document Number</th>
+        <th>Description</th>
+        <th>Expires On</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>QSP-QA-001</td>
+        <td>Document Control Procedure</td>
+        <td>15-Jun-2026</td>
+        <td>Due Within 30 Days</td>
+      </tr>
+    </tbody>
+  </table>
+  <br />
+  <p>
+    Thanks &amp; Regards,<br />
+    <strong>Document Control</strong>
+  </p>
+</body>
+</html>

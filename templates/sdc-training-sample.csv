@@ -1,0 +1,6 @@
+Employee ID,Trainee Role,Module Name,Assessment Type,Due Date,Completion Status,Coordinator Email
+EMP-1001,SMT Line Operator,IPC-A-610 Visual Inspection,Annual Recertification,46188,Pending,sdc.coordinator@example.com
+EMP-1002,Quality Inspector,ESD Control & Grounding Audit,Practical Assessment,2026-05-29T00:00:00Z,Overdue,sdc.coordinator@example.com
+EMP-1003,Test Technician,High-Voltage Safety Refresher,Safety Certification,46184,Completed,sdc.coordinator@example.com
+EMP-1004,Assembly Technician,Lead-Free Hand Soldering,Skill Matrix Audit,46239,Scheduled,line.supervisor@example.com
+EMP-1005,Process Engineer,5S & Lean Floor Compliance,Internal Audit,46180,Pending,line.supervisor@example.com
